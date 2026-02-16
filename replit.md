@@ -34,6 +34,8 @@ Preferred communication style: Simple, everyday language.
 ### Authentication & Authorization
 - **Current**: Local auth via AsyncStorage. Users sign up with name, email, password, and role selection (renter or landlord). An admin user is seeded on app start (`seedAdminUser()`). Auth state is managed through `AuthProvider` context.
 - **User Roles**: Three roles — `renter` (browse/book rooms), `landlord` (create/manage room listings, handle bookings), `admin` (manage all users, rooms, bookings via admin panel at `/admin`)
+- **Admin seeding**: On app startup, `seedAdminUser()` creates a default admin (admin@roomrental.com / admin123) if none exists
+- **Profile editing**: Users can update name, email, and password via `/profile/edit`
 - **No server-side auth is implemented yet** — the schema has Drizzle tables ready but no session/token mechanism is wired up
 
 ### Key Data Models (Client-side in `lib/storage.ts`)
@@ -41,6 +43,12 @@ Preferred communication style: Simple, everyday language.
 - **Room**: id, landlordId, landlordName, title, description, price, location, imageUri, createdAt, updatedAt
 - **Booking**: id, roomId, renterId, renterName, bookedAt, status (pending/confirmed/cancelled)
 - **Review**: id, roomId, userId, userName, rating, comment, createdAt
+
+### Reviews & Ratings
+- Users can leave reviews on rooms they have a confirmed booking for (one review per room per user)
+- Star ratings (1-5) with optional text comments
+- Average rating and count displayed on room cards in Explore and on room detail pages
+- Review modal opens from room detail screen
 
 ### App Screens & Routes
 - `/(tabs)/index` — Explore/search rooms with filtering
