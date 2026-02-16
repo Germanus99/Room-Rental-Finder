@@ -6,7 +6,7 @@ export interface User {
   name: string;
   email: string;
   password: string;
-  userType: "renter" | "landlord";
+  userType: "renter" | "landlord" | "admin";
   createdAt: string;
 }
 
@@ -32,11 +32,22 @@ export interface Booking {
   status: "pending" | "confirmed" | "cancelled";
 }
 
+export interface Review {
+  id: string;
+  roomId: string;
+  userId: string;
+  userName: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+}
+
 const KEYS = {
   USERS: "roomrental_users",
   ROOMS: "roomrental_rooms",
   BOOKINGS: "roomrental_bookings",
   CURRENT_USER: "roomrental_current_user",
+  REVIEWS: "roomrental_reviews",
 };
 
 async function getItems<T>(key: string): Promise<T[]> {
@@ -91,6 +102,57 @@ export async function logOut(): Promise<void> {
 export async function getCurrentUser(): Promise<User | null> {
   const data = await AsyncStorage.getItem(KEYS.CURRENT_USER);
   return data ? JSON.parse(data) : null;
+}
+
+export async function updateUserProfile(
+  userId: string,
+  updates: { name?: string; email?: string; password?: string }
+): Promise<User> {
+  const users = await getItems<User>(KEYS.USERS);
+  const index = users.findIndex((u) => u.id === userId);
+  if (index === -1) throw new Error("User not found");
+
+  if (updates.email) {
+    const emailTaken = users.find(
+      (u) =>
+        u.id !== userId &&
+        u.email.toLowerCase() === updates.email!.toLowerCase()
+    );
+    if (emailTaken) throw new Error("This email is already in use");
+    updates.email = updates.email.toLowerCase();
+  }
+
+  users[index] = { ...users[index], ...updates };
+  await setItems(KEYS.USERS, users);
+  await AsyncStorage.setItem(KEYS.CURRENT_USER, JSON.stringify(users[index]));
+  return users[index];
+}
+
+export async function getAllUsers(): Promise<User[]> {
+  return getItems<User>(KEYS.USERS);
+}
+
+export async function deleteUser(userId: string): Promise<void> {
+  let users = await getItems<User>(KEYS.USERS);
+  users = users.filter((u) => u.id !== userId);
+  await setItems(KEYS.USERS, users);
+
+  let rooms = await getItems<Room>(KEYS.ROOMS);
+  const userRoomIds = rooms.filter((r) => r.landlordId === userId).map((r) => r.id);
+  rooms = rooms.filter((r) => r.landlordId !== userId);
+  await setItems(KEYS.ROOMS, rooms);
+
+  let bookings = await getItems<Booking>(KEYS.BOOKINGS);
+  bookings = bookings.filter(
+    (b) => b.renterId !== userId && !userRoomIds.includes(b.roomId)
+  );
+  await setItems(KEYS.BOOKINGS, bookings);
+
+  let reviews = await getItems<Review>(KEYS.REVIEWS);
+  reviews = reviews.filter(
+    (r) => r.userId !== userId && !userRoomIds.includes(r.roomId)
+  );
+  await setItems(KEYS.REVIEWS, reviews);
 }
 
 export async function getRooms(): Promise<Room[]> {
@@ -149,6 +211,9 @@ export async function deleteRoom(id: string): Promise<void> {
   let bookings = await getItems<Booking>(KEYS.BOOKINGS);
   bookings = bookings.filter((b) => b.roomId !== id);
   await setItems(KEYS.BOOKINGS, bookings);
+  let reviews = await getItems<Review>(KEYS.REVIEWS);
+  reviews = reviews.filter((r) => r.roomId !== id);
+  await setItems(KEYS.REVIEWS, reviews);
 }
 
 export async function createBooking(
@@ -204,6 +269,13 @@ export async function getBookingsForLandlord(
     );
 }
 
+export async function getAllBookings(): Promise<Booking[]> {
+  const bookings = await getItems<Booking>(KEYS.BOOKINGS);
+  return bookings.sort(
+    (a, b) => new Date(b.bookedAt).getTime() - new Date(a.bookedAt).getTime()
+  );
+}
+
 export async function updateBookingStatus(
   bookingId: string,
   status: "pending" | "confirmed" | "cancelled"
@@ -214,6 +286,12 @@ export async function updateBookingStatus(
   bookings[index].status = status;
   await setItems(KEYS.BOOKINGS, bookings);
   return bookings[index];
+}
+
+export async function deleteBooking(bookingId: string): Promise<void> {
+  let bookings = await getItems<Booking>(KEYS.BOOKINGS);
+  bookings = bookings.filter((b) => b.id !== bookingId);
+  await setItems(KEYS.BOOKINGS, bookings);
 }
 
 export async function searchRooms(
@@ -232,4 +310,79 @@ export async function searchRooms(
     const matchesMax = maxPrice === undefined || r.price <= maxPrice;
     return matchesQuery && matchesMin && matchesMax;
   });
+}
+
+export async function getUniqueLocations(): Promise<string[]> {
+  const rooms = await getRooms();
+  const locations = new Set(rooms.map((r) => r.location));
+  return Array.from(locations).sort();
+}
+
+export async function createReview(
+  roomId: string,
+  userId: string,
+  userName: string,
+  rating: number,
+  comment: string
+): Promise<Review> {
+  const reviews = await getItems<Review>(KEYS.REVIEWS);
+  const existing = reviews.find(
+    (r) => r.roomId === roomId && r.userId === userId
+  );
+  if (existing) throw new Error("You have already reviewed this room");
+
+  const review: Review = {
+    id: Crypto.randomUUID(),
+    roomId,
+    userId,
+    userName,
+    rating,
+    comment,
+    createdAt: new Date().toISOString(),
+  };
+  reviews.push(review);
+  await setItems(KEYS.REVIEWS, reviews);
+  return review;
+}
+
+export async function getReviewsForRoom(roomId: string): Promise<Review[]> {
+  const reviews = await getItems<Review>(KEYS.REVIEWS);
+  return reviews
+    .filter((r) => r.roomId === roomId)
+    .sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+}
+
+export async function getAverageRating(
+  roomId: string
+): Promise<{ average: number; count: number }> {
+  const reviews = await getReviewsForRoom(roomId);
+  if (reviews.length === 0) return { average: 0, count: 0 };
+  const sum = reviews.reduce((acc, r) => acc + r.rating, 0);
+  return { average: sum / reviews.length, count: reviews.length };
+}
+
+export async function deleteReview(reviewId: string): Promise<void> {
+  let reviews = await getItems<Review>(KEYS.REVIEWS);
+  reviews = reviews.filter((r) => r.id !== reviewId);
+  await setItems(KEYS.REVIEWS, reviews);
+}
+
+export async function seedAdminUser(): Promise<void> {
+  const users = await getItems<User>(KEYS.USERS);
+  const adminExists = users.some((u) => u.userType === "admin");
+  if (!adminExists) {
+    const admin: User = {
+      id: Crypto.randomUUID(),
+      name: "Admin",
+      email: "admin@roomrental.com",
+      password: "admin123",
+      userType: "admin",
+      createdAt: new Date().toISOString(),
+    };
+    users.push(admin);
+    await setItems(KEYS.USERS, users);
+  }
 }

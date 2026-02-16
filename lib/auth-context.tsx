@@ -11,6 +11,8 @@ import {
   logIn,
   logOut,
   signUp,
+  updateUserProfile,
+  seedAdminUser,
   type User,
 } from "@/lib/storage";
 
@@ -25,6 +27,11 @@ interface AuthContextValue {
     userType: "renter" | "landlord"
   ) => Promise<void>;
   logout: () => Promise<void>;
+  updateProfile: (updates: {
+    name?: string;
+    email?: string;
+    password?: string;
+  }) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -34,9 +41,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    getCurrentUser()
-      .then(setUser)
-      .finally(() => setIsLoading(false));
+    seedAdminUser().then(() =>
+      getCurrentUser()
+        .then(setUser)
+        .finally(() => setIsLoading(false))
+    );
   }, []);
 
   const login = async (email: string, password: string) => {
@@ -59,8 +68,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   };
 
+  const updateProfile = async (updates: {
+    name?: string;
+    email?: string;
+    password?: string;
+  }) => {
+    if (!user) throw new Error("Not logged in");
+    const updated = await updateUserProfile(user.id, updates);
+    setUser(updated);
+  };
+
   const value = useMemo(
-    () => ({ user, isLoading, login, register, logout }),
+    () => ({ user, isLoading, login, register, logout, updateProfile }),
     [user, isLoading]
   );
 
