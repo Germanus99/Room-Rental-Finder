@@ -89,6 +89,8 @@ export default function ProfileScreen() {
     .toUpperCase()
     .slice(0, 2);
 
+  const isAdmin = user.userType === "admin";
+
   return (
     <ScrollView
       style={[styles.container, { paddingTop: insets.top + webTopInset }]}
@@ -96,19 +98,19 @@ export default function ProfileScreen() {
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.profileSection}>
-        <View style={styles.avatar}>
+        <View style={[styles.avatar, isAdmin && { backgroundColor: Colors.error }]}>
           <Text style={styles.avatarText}>{initials}</Text>
         </View>
         <Text style={styles.profileName}>{user.name}</Text>
         <Text style={styles.profileEmail}>{user.email}</Text>
-        <View style={styles.roleBadge}>
+        <View style={[styles.roleBadge, isAdmin && { backgroundColor: "#FEE2E2" }]}>
           <Ionicons
-            name={user.userType === "landlord" ? "home" : "search"}
+            name={isAdmin ? "shield" : user.userType === "landlord" ? "home" : "search"}
             size={14}
-            color={Colors.primary}
+            color={isAdmin ? Colors.error : Colors.primary}
           />
-          <Text style={styles.roleText}>
-            {user.userType === "landlord" ? "Landlord" : "Renter"}
+          <Text style={[styles.roleText, isAdmin && { color: Colors.error }]}>
+            {isAdmin ? "Admin" : user.userType === "landlord" ? "Landlord" : "Renter"}
           </Text>
         </View>
       </View>
@@ -116,6 +118,11 @@ export default function ProfileScreen() {
       <View style={styles.menuSection}>
         <Text style={styles.sectionTitle}>Account</Text>
         <View style={styles.menuCard}>
+          <ProfileMenuItem
+            icon="person-outline"
+            label="Edit Profile"
+            onPress={() => router.push("/profile/edit")}
+          />
           {user.userType === "landlord" && (
             <ProfileMenuItem
               icon="add-circle-outline"
@@ -137,6 +144,19 @@ export default function ProfileScreen() {
           )}
         </View>
       </View>
+
+      {isAdmin && (
+        <View style={styles.menuSection}>
+          <Text style={styles.sectionTitle}>Administration</Text>
+          <View style={styles.menuCard}>
+            <ProfileMenuItem
+              icon="shield-checkmark-outline"
+              label="Admin Panel"
+              onPress={() => router.push("/admin")}
+            />
+          </View>
+        </View>
+      )}
 
       <View style={styles.menuSection}>
         <Text style={styles.sectionTitle}>More</Text>
