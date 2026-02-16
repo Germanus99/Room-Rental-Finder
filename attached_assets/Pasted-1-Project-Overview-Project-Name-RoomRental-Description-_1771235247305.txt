@@ -1,0 +1,205 @@
+1️⃣ Project Overview
+
+Project Name: RoomRental
+
+Description:
+RoomRental is a cross-platform mobile application built with Flutter (Dart) for the mobile frontend, and Laravel (PHP) for the backend API, connected to a MySQL database. The system allows landlords to list rooms for rent, and renters to browse and book rooms. The app supports image uploads, role-based access, and future integration with payment gateways.
+
+Platforms:
+
+Android
+
+iOS
+
+Web (optional admin panel using Laravel Blade templates)
+
+Technologies Used:
+
+Frontend: Flutter (Dart)
+
+Backend: Laravel (PHP)
+
+Database: MySQL
+
+Libraries / Tools: HTTP (Flutter), Shared Preferences (Flutter), Eloquent ORM (Laravel), Laravel Sanctum for authentication
+
+Server: XAMPP / Homestead / Laravel Valet for development
+
+2️⃣ User Roles & Permissions
+Role	Description	Permissions
+Landlord	Users who list rooms for rent	- Add rooms (title, description, price, location, image)
+- Edit or delete own rooms
+- View bookings for their rooms
+Renter	Users who want to rent a room	- Browse available rooms
+- Book a room
+- View booking history
+Admin (optional)	System administrator (web panel)	- View all users, rooms, bookings
+- Delete inappropriate listings
+- Manage payments and fees
+3️⃣ Features
+3.1 Core Features
+
+User Authentication
+
+Signup and login with email/password
+
+Role-based authentication (landlord or renter)
+
+Room Management
+
+Landlords can create, edit, and delete rooms
+
+Upload images for rooms
+
+Room Browsing & Booking
+
+Renters can search and filter rooms
+
+Book rooms with one click
+
+Booking history saved
+
+Payments (Future)
+
+Optional signup fee or room booking payment integration
+
+Integration with Stripe or PayPal
+
+Notifications (Optional)
+
+Push notifications for bookings or new rooms
+
+4️⃣ System Architecture
++-------------------+        +----------------------+        +----------------+
+|  Flutter Mobile   | <----> | Laravel API Backend  | <----> |   MySQL DB     |
++-------------------+        +----------------------+        +----------------+
+| Dart / Flutter    |        | PHP / Laravel        |        | users          |
+| HTTP Requests     |        | REST API endpoints   |        | rooms          |
+| SharedPrefs       |        | Authentication      |        | bookings       |
++-------------------+        +----------------------+        +----------------+
+
+
+Flutter: Mobile frontend UI
+
+Laravel API: Handles requests, user authentication, and database queries
+
+MySQL: Stores users, rooms, and bookings
+
+5️⃣ Database Design
+
+Database Name: room_rental
+
+Tables
+
+1. users
+
+Field	Type	Description
+id	INT AUTO_INCREMENT PRIMARY KEY	User ID
+name	VARCHAR(100)	User full name
+email	VARCHAR(100) UNIQUE	Email for login
+password	VARCHAR(255)	Hashed password
+user_type	ENUM('renter','landlord')	Role
+created_at	TIMESTAMP	Account creation timestamp
+updated_at	TIMESTAMP	Last profile update
+
+2. rooms
+
+Field	Type	Description
+id	INT AUTO_INCREMENT PRIMARY KEY	Room ID
+landlord_id	INT	References users(id)
+title	VARCHAR(255)	Room title
+description	TEXT	Room description
+price	DOUBLE	Rental price
+location	VARCHAR(255)	Room location
+image	VARCHAR(255)	Path to image
+created_at	TIMESTAMP	Added timestamp
+updated_at	TIMESTAMP	Last edit timestamp
+
+3. bookings
+
+Field	Type	Description
+id	INT AUTO_INCREMENT PRIMARY KEY	Booking ID
+room_id	INT	References rooms(id)
+renter_id	INT	References users(id)
+booked_at	TIMESTAMP	Booking timestamp
+status	ENUM('pending','confirmed','cancelled')	Booking status
+6️⃣ API Endpoints (Laravel REST API)
+Endpoint	Method	Parameters	Description
+/api/signup	POST	name, email, password, user_type	Register user
+/api/login	POST	email, password	Login user
+/api/rooms	GET	none	List all rooms
+/api/rooms	POST	title, description, price, location, image, landlord_id	Add room (landlord only)
+/api/rooms/{id}	PUT	title, description, price, location, image	Update room (landlord only)
+/api/bookings	POST	room_id, renter_id	Book a room
+/api/bookings/{id}	GET	none	Get booking info
+
+Authentication:
+
+Use Laravel Sanctum for token-based auth
+
+Send token in Authorization: Bearer <token>
+
+7️⃣ Setup Requirements
+Backend (Laravel + MySQL)
+
+Install PHP 7.4+, Composer, MySQL
+
+Create a new Laravel project:
+
+composer create-project laravel/laravel RoomRentalBackend
+
+
+Set .env for database:
+
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=room_rental
+DB_USERNAME=root
+DB_PASSWORD=
+
+
+Run migrations:
+
+php artisan migrate
+
+
+Serve backend locally:
+
+php artisan serve
+
+Frontend (Flutter)
+
+Install Flutter SDK + Android Studio / VS Code
+
+Open FlutterApp folder
+
+Add dependencies in pubspec.yaml:
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^0.14.0
+  shared_preferences: ^2.1.0
+
+
+Replace API URLs with your Laravel backend URL
+
+Run:
+
+flutter pub get
+flutter run
+
+8️⃣ Optional Features / Future Improvements
+
+Payment integration (Stripe/PayPal)
+
+Push notifications for bookings and reminders
+
+Room search and filtering by price/location
+
+Admin panel to manage users, rooms, bookings
+
+User profile management
+
+Reviews and ratings for rooms
